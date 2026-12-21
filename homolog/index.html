@@ -1535,7 +1535,7 @@ function normResMeses(o) { Object.keys(o || {}).forEach(k => normRes(o[k])); ret
 // SLA: uma regra so'. Fora do SLA: Servicos, Terceiros e Melhoria; chamados que esperaram orgao governamental; e quem nao tem
 // prazo de SLA ou data de resolucao (nao entram nem como 'no prazo' nem como 'fora').
 const CATEGORIAS_FORA_SLA = ['Serviços', 'Terceiros', 'Melhoria'];
-function entraSla(r) { return !!(r.slaSolutionDate && r.resolvedIn && CATEGORIAS_FORA_SLA.indexOf(r.category || '') === -1 && !aguardouOrgaoGovernamental(r)); }
+function entraSla(r) { return !!(r.slaSolutionDate && r.resolvedIn && !r.slaForaEq && CATEGORIAS_FORA_SLA.indexOf(r.category || '') === -1 && !aguardouOrgaoGovernamental(r)); }
 function slaNoPrazo(r) { return parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate); }
 // Historico (resolvidos por tecnico, SLA, indicadores) considera somente o time de Suporte
 const RESOLVED_TODAY_TODOS = (__DADOS.resolved).filter(isSuporte);
