@@ -4090,15 +4090,19 @@ function initReuniaoMensal() {{
   // nesse acumulado — cada mes individualmente so' mostra se ficou acima (reducao) ou abaixo
   // (aumento) do baseline, sem comparar com os 20pp isoladamente.
   const pctDuvidasTotalKpi = totalGeralFechados ? Math.round((totalGeral['Dúvida']||0)/totalGeralFechados*100) : 0;
-  const ytdReducaoDuvidas = linhas.length ? linhas.reduce((s, l) => s + l.reducaoDuvidas, 0) : 0;
+  // YTD: participacao de duvidas ACUMULADA (duvidas acumuladas / chamados acumulados) contra o baseline;
+  // cada mes mostra o acumulado ate ele (nao a soma das reducoes mensais).
+  let _adv = 0, _atot = 0;
+  linhas.forEach(l => {{ _adv += (l.porCategoria['Dúvida'] || 0); _atot += l.total; l.pctDuvidasYtd = _atot ? _adv / _atot * 100 : 0; l.reducaoDuvidas = Math.round((META_DUVIDAS_BASELINE_PCT - l.pctDuvidasYtd) * 10) / 10; }});
+  const ytdReducaoDuvidas = linhas.length ? linhas[linhas.length - 1].reducaoDuvidas : 0;
   const metaBatida = ytdReducaoDuvidas >= META_DUVIDAS_REDUCAO_ALVO_PCT;
   document.getElementById('kpiReuniaoMensalMeta').innerHTML =
     kpiTileStatic(metaBatida ? 'ok' : (ytdReducaoDuvidas >= 0 ? 'warn' : 'danger'),
       `${{ytdReducaoDuvidas}}pp`,
       `Meta de duvidas: reduzir 20pp (baseline ${{META_DUVIDAS_BASELINE_PCT}}%) — YTD acumulado`,
-      `soma da reducao (pp) de ${{linhas.length}} mes(es) fechado(s) · ${{metaBatida ? 'meta batida' : `faltam ${{META_DUVIDAS_REDUCAO_ALVO_PCT - ytdReducaoDuvidas}}pp no acumulado`}}`);
+      `acumulado do ano (duvidas / chamados, Jan ate o ultimo mes) · ${{metaBatida ? 'meta batida' : `faltam ${{Math.round((META_DUVIDAS_REDUCAO_ALVO_PCT - ytdReducaoDuvidas) * 10) / 10}}pp no acumulado`}}`);
 
-  const headerCols = REUNIAO_MENSAL_CATEGORIAS.map(c => `<th>${{esc(c)}}</th>`).join('') + `<th>Outros</th><th>Chamados atendidos (Suporte)</th><th>Tempo medio de atendimento</th><th>% 1a resposta</th><th>% Duvidas</th><th>Reducao vs baseline (${{META_DUVIDAS_BASELINE_PCT}}%)</th><th>% SLA EmiteAi</th><th>% SLA Suporte</th><th>% Reaberturas</th><th>Satisfação dos chamados (Movidesk)</th><th>NPS Sensedata (por cliente)</th>`;
+  const headerCols = REUNIAO_MENSAL_CATEGORIAS.map(c => `<th>${{esc(c)}}</th>`).join('') + `<th>Outros</th><th>Chamados atendidos (Suporte)</th><th>Tempo medio de atendimento</th><th>% 1a resposta</th><th>% Duvidas</th><th>Reducao YTD vs baseline (${{META_DUVIDAS_BASELINE_PCT}}%)</th><th>% SLA EmiteAi</th><th>% SLA Suporte</th><th>% Reaberturas</th><th>Satisfação dos chamados (Movidesk)</th><th>NPS Sensedata (por cliente)</th>`;
   const tdClick = (onclickExpr, content, extraStyle, title) => `<td style="text-align:center; cursor:pointer;${{extraStyle||''}}" title="${{title || 'Ver detalhamento'}}" onclick="${{onclickExpr}}">${{content}}</td>`;
   // % de chamados fechados que foram reabertos. A base (RESOLVED_MONTHS) ja desconsidera os reabertos
   // INDEVIDAMENTE pelo Azure (mesma regra dos demais indicadores) — so' conta reabertura de cliente/agente.
@@ -4166,7 +4170,7 @@ function initReuniaoMensal() {{
   const bodyRows = linhas.map((l, li) => {{
     const cols = REUNIAO_MENSAL_CATEGORIAS.map(c => celulaCategoria(l.porCategoria[c] || 0, l.slaPorCategoria[c], l.tempoPorCategoria[c], l.pesqPorCategoria[c], `openModalReuniaoMensalCategoria(${{jsStr(l.mesKey)}}, ${{jsStr(c)}})`, felRow(c, li))).join('');
     const corReducao = l.reducaoDuvidas > 0 ? 'var(--ok)' : (l.reducaoDuvidas === 0 ? 'var(--warn)' : 'var(--danger)');
-    const reducaoTexto = l.reducaoDuvidas > 0 ? `✓ ${{l.reducaoDuvidas}}pp de reducao` : (l.reducaoDuvidas === 0 ? '– sem variacao' : `✗ ${{Math.abs(l.reducaoDuvidas)}}pp de aumento`);
+    const reducaoTexto = l.reducaoDuvidas > 0 ? `✓ ${{l.reducaoDuvidas}}pp (YTD)` : (l.reducaoDuvidas === 0 ? '– sem variacao (YTD)' : `✗ ${{Math.abs(l.reducaoDuvidas)}}pp de aumento (YTD)`);
     return `<tr>
       <td style="font-weight:600; cursor:pointer;" title="Ver detalhamento" onclick="openModalReuniaoMensalTotal(${{jsStr(l.mesKey)}})">${{esc(l.label)}}</td>
       ${{cols}}
@@ -4193,7 +4197,7 @@ function initReuniaoMensal() {{
     ${{tdClick(`openModalReuniaoMensalTotal('total')`, statsGeralTempo.mttrH !== null ? fmtH(statsGeralTempo.mttrH) : '-')}}
     ${{tdClick(`openModalReuniaoMensalPrimeiraResposta('total')`, statsGeral.pctPrimeira+'%')}}
     ${{tdClick(`openModalReuniaoMensalCategoria('total', 'Dúvida')`, pctDuvidasTotal+'%')}}
-    ${{tdClick(`openModalReuniaoMensalCategoria('total', 'Dúvida')`, `${{ytdReducaoDuvidas}}pp (YTD) — ${{metaBatida ? '✓ meta batida' : `✗ ${{META_DUVIDAS_REDUCAO_ALVO_PCT - ytdReducaoDuvidas}}pp faltando`}}`, ` color:${{corReducaoTotal}};`)}}
+    ${{tdClick(`openModalReuniaoMensalCategoria('total', 'Dúvida')`, `${{ytdReducaoDuvidas}}pp (YTD) — ${{metaBatida ? '✓ meta batida' : `✗ ${{Math.round((META_DUVIDAS_REDUCAO_ALVO_PCT - ytdReducaoDuvidas) * 10) / 10}}pp faltando`}}`, ` color:${{corReducaoTotal}};`)}}
     ${{tdClick(`openModalReuniaoMensalSla('total', 'geral')`, statsGeralEmiteai.pctSla !== null ? statsGeralEmiteai.pctSla+'%' : '-')}}
     ${{tdClick(`openModalReuniaoMensalSla('total', 'suporte')`, statsGeralSuporte.pctSla !== null ? statsGeralSuporte.pctSla+'%' : '-')}}
     ${{celulaReaberturas(pctReaberturasGeral, reabertosGeral, todosItensPeriodo.length, 'total')}}
