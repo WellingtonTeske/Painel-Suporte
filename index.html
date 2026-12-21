@@ -4526,15 +4526,19 @@ function initReuniaoMensal() {
   // nesse acumulado — cada mes individualmente so' mostra se ficou acima (reducao) ou abaixo
   // (aumento) do baseline, sem comparar com os 20pp isoladamente.
   const pctDuvidasTotalKpi = totalGeralFechados ? Math.round((totalGeral['Dúvida']||0)/totalGeralFechados*100) : 0;
-  const ytdReducaoDuvidas = linhas.length ? linhas.reduce((s, l) => s + l.reducaoDuvidas, 0) : 0;
+  // YTD: participacao de duvidas ACUMULADA (duvidas acumuladas / chamados acumulados) contra o baseline;
+  // cada mes mostra o acumulado ate ele (nao a soma das reducoes mensais).
+  let _adv = 0, _atot = 0;
+  linhas.forEach(l => { _adv += (l.porCategoria['Dúvida'] || 0); _atot += l.total; l.pctDuvidasYtd = _atot ? _adv / _atot * 100 : 0; l.reducaoDuvidas = Math.round((META_DUVIDAS_BASELINE_PCT - l.pctDuvidasYtd) * 10) / 10; });
+  const ytdReducaoDuvidas = linhas.length ? linhas[linhas.length - 1].reducaoDuvidas : 0;
   const metaBatida = ytdReducaoDuvidas >= META_DUVIDAS_REDUCAO_ALVO_PCT;
   document.getElementById('kpiReuniaoMensalMeta').innerHTML =
     kpiTileStatic(metaBatida ? 'ok' : (ytdReducaoDuvidas >= 0 ? 'warn' : 'danger'),
       `${ytdReducaoDuvidas}pp`,
       `Meta de duvidas: reduzir 20pp (baseline ${META_DUVIDAS_BASELINE_PCT}%) — YTD acumulado`,
-      `soma da reducao (pp) de ${linhas.length} mes(es) fechado(s) · ${metaBatida ? 'meta batida' : `faltam ${META_DUVIDAS_REDUCAO_ALVO_PCT - ytdReducaoDuvidas}pp no acumulado`}`);
+      `acumulado do ano (duvidas / chamados, Jan ate o ultimo mes) · ${metaBatida ? 'meta batida' : `faltam ${Math.round((META_DUVIDAS_REDUCAO_ALVO_PCT - ytdReducaoDuvidas) * 10) / 10}pp no acumulado`}`);
 
-  const headerCols = REUNIAO_MENSAL_CATEGORIAS.map(c => `<th>${esc(c)}</th>`).join('') + `<th>Outros</th><th>Chamados atendidos (Suporte)</th><th>Tempo medio de atendimento</th><th>% 1a resposta</th><th>% Duvidas</th><th>Reducao vs baseline (${META_DUVIDAS_BASELINE_PCT}%)</th><th>% SLA EmiteAi</th><th>% SLA Suporte</th><th>% Reaberturas</th><th>Satisfação dos chamados (Movidesk)</th><th>NPS Sensedata (por cliente)</th>`;
+  const headerCols = REUNIAO_MENSAL_CATEGORIAS.map(c => `<th>${esc(c)}</th>`).join('') + `<th>Outros</th><th>Chamados atendidos (Suporte)</th><th>Tempo medio de atendimento</th><th>% 1a resposta</th><th>% Duvidas</th><th>Reducao YTD vs baseline (${META_DUVIDAS_BASELINE_PCT}%)</th><th>% SLA EmiteAi</th><th>% SLA Suporte</th><th>% Reaberturas</th><th>Satisfação dos chamados (Movidesk)</th><th>NPS Sensedata (por cliente)</th>`;
   const tdClick = (onclickExpr, content, extraStyle, title) => `<td style="text-align:center; cursor:pointer;${extraStyle||''}" title="${title || 'Ver detalhamento'}" onclick="${onclickExpr}">${content}</td>`;
   // % de chamados fechados que foram reabertos. A base (RESOLVED_MONTHS) ja desconsidera os reabertos
   // INDEVIDAMENTE pelo Azure (mesma regra dos demais indicadores) — so' conta reabertura de cliente/agente.
@@ -4602,7 +4606,7 @@ function initReuniaoMensal() {
   const bodyRows = linhas.map((l, li) => {
     const cols = REUNIAO_MENSAL_CATEGORIAS.map(c => celulaCategoria(l.porCategoria[c] || 0, l.slaPorCategoria[c], l.tempoPorCategoria[c], l.pesqPorCategoria[c], `openModalReuniaoMensalCategoria(${jsStr(l.mesKey)}, ${jsStr(c)})`, felRow(c, li))).join('');
     const corReducao = l.reducaoDuvidas > 0 ? 'var(--ok)' : (l.reducaoDuvidas === 0 ? 'var(--warn)' : 'var(--danger)');
-    const reducaoTexto = l.reducaoDuvidas > 0 ? `✓ ${l.reducaoDuvidas}pp de reducao` : (l.reducaoDuvidas === 0 ? '– sem variacao' : `✗ ${Math.abs(l.reducaoDuvidas)}pp de aumento`);
+    const reducaoTexto = l.reducaoDuvidas > 0 ? `✓ ${l.reducaoDuvidas}pp (YTD)` : (l.reducaoDuvidas === 0 ? '– sem variacao (YTD)' : `✗ ${Math.abs(l.reducaoDuvidas)}pp de aumento (YTD)`);
     return `<tr>
       <td style="font-weight:600; cursor:pointer;" title="Ver detalhamento" onclick="openModalReuniaoMensalTotal(${jsStr(l.mesKey)})">${esc(l.label)}</td>
       ${cols}
@@ -4629,7 +4633,7 @@ function initReuniaoMensal() {
     ${tdClick(`openModalReuniaoMensalTotal('total')`, statsGeralTempo.mttrH !== null ? fmtH(statsGeralTempo.mttrH) : '-')}
     ${tdClick(`openModalReuniaoMensalPrimeiraResposta('total')`, statsGeral.pctPrimeira+'%')}
     ${tdClick(`openModalReuniaoMensalCategoria('total', 'Dúvida')`, pctDuvidasTotal+'%')}
-    ${tdClick(`openModalReuniaoMensalCategoria('total', 'Dúvida')`, `${ytdReducaoDuvidas}pp (YTD) — ${metaBatida ? '✓ meta batida' : `✗ ${META_DUVIDAS_REDUCAO_ALVO_PCT - ytdReducaoDuvidas}pp faltando`}`, ` color:${corReducaoTotal};`)}
+    ${tdClick(`openModalReuniaoMensalCategoria('total', 'Dúvida')`, `${ytdReducaoDuvidas}pp (YTD) — ${metaBatida ? '✓ meta batida' : `✗ ${Math.round((META_DUVIDAS_REDUCAO_ALVO_PCT - ytdReducaoDuvidas) * 10) / 10}pp faltando`}`, ` color:${corReducaoTotal};`)}
     ${tdClick(`openModalReuniaoMensalSla('total', 'geral')`, statsGeralEmiteai.pctSla !== null ? statsGeralEmiteai.pctSla+'%' : '-')}
     ${tdClick(`openModalReuniaoMensalSla('total', 'suporte')`, statsGeralSuporte.pctSla !== null ? statsGeralSuporte.pctSla+'%' : '-')}
     ${celulaReaberturas(pctReaberturasGeral, reabertosGeral, todosItensPeriodo.length, 'total')}
@@ -8604,11 +8608,13 @@ function mbDeflexao() {
 }
 // Meta de duvidas (-20pp vs baseline 61%), mes a mes e acumulado.
 function mbDuvidas() {
-  const ks = Object.keys(MONTH_YM).sort((a, b) => MONTH_YM[a].localeCompare(MONTH_YM[b])); let ac = 0;
+  // YTD: duvidas acumuladas / chamados acumulados contra o baseline; cada mes mostra o acumulado ate ele.
+  const ks = Object.keys(MONTH_YM).sort((a, b) => MONTH_YM[a].localeCompare(MONTH_YM[b])); let ad = 0, at = 0;
   const linhas = ks.map(k => { const its = RESOLVED_MONTHS[k] || []; if (!its.length) return null;
-    const d = its.filter(r => (r.category || 'Sem categoria') === 'Dúvida').length, pct = Math.round(d / its.length * 100), red = reducaoDuvidas(pct); ac += red;
-    return { label: MONTH_LABELS[k], n: its.length, d: d, pct: pct, red: red, ytd: ac }; }).filter(Boolean);
-  return { linhas: linhas, ytd: ac, meta: META_DUVIDAS_REDUCAO_ALVO_PCT, base: META_DUVIDAS_BASELINE_PCT };
+    const d = its.filter(r => (r.category || 'Sem categoria') === 'Dúvida').length; ad += d; at += its.length;
+    const pa = ad / at * 100, red = Math.round((META_DUVIDAS_BASELINE_PCT - pa) * 10) / 10;
+    return { label: MONTH_LABELS[k], n: its.length, d: d, pct: Math.round(d / its.length * 100), pa: pa, red: red, ytd: red, ad: ad, at: at }; }).filter(Boolean);
+  return { linhas: linhas, ytd: linhas.length ? linhas[linhas.length - 1].ytd : 0, meta: META_DUVIDAS_REDUCAO_ALVO_PCT, base: META_DUVIDAS_BASELINE_PCT };
 }
 function mbFita(arr, f) { return arr.map(x => esc(x.label || x.mes) + ' ' + f(x)).join(' · '); }
 function mbTile(cls, valor, rotulo, hint, onclick) {
@@ -8626,7 +8632,7 @@ function renderMetasBonus() {
   const sg = v => (v > 0 ? '+' : '') + mbNum(v, 1);
   return '<div style="grid-column:1/-1; font-size:12px; color:var(--text3); margin:0 0 2px 2px;">Metas do bônus do Suporte — clique em um quadro para ver mês a mês. SLA, deflexão e dúvidas são medidos neste painel; e-NPS, turnover e KCS vêm da planilha de metas do RH (atualizada em ' + esc(M.atualizado_em) + ').</div>' +
     mbTile(df.ytd === null ? '' : (df.ytd >= df.meta ? 'ok' : 'warn'), df.ytd === null ? '-' : sg(df.ytd) + '%', 'Deflexão: chamados por emissão (YTD) · meta ≥ ' + df.meta + '%', 'redução contra o mesmo período de 2025' + (df.ate ? ' · até ' + df.ate : ''), "mbDetalhe('defl')") +
-    mbTile(dv.ytd >= dv.meta ? 'ok' : (dv.ytd >= 0 ? 'warn' : 'danger'), dv.ytd + 'pp', 'Dúvidas: redução vs baseline ' + dv.base + '% · meta ' + dv.meta + 'pp', 'soma de ' + dv.linhas.length + ' mês(es) · ' + (dv.ytd >= dv.meta ? 'meta batida' : 'faltam ' + (dv.meta - dv.ytd) + 'pp'), "mbDetalhe('duv')") +
+    mbTile(dv.ytd >= dv.meta ? 'ok' : (dv.ytd >= 0 ? 'warn' : 'danger'), mbNum(dv.ytd, 1) + 'pp', 'Dúvidas: redução vs baseline ' + dv.base + '% · meta ' + dv.meta + 'pp', 'acumulado do ano (dúvidas ÷ chamados) · ' + (dv.ytd >= dv.meta ? 'meta batida' : 'faltam ' + (Math.round((dv.meta - dv.ytd) * 10) / 10) + 'pp'), "mbDetalhe('duv')") +
     mbTile(cSla, sla.pct === null ? '-' : mbNum(sla.pct, 1) + '%', 'SLA de atendimento (YTD) · meta ≥ ' + metaS + '%', (ult ? 'acumulado até ' + esc(ult.label) + ' · ' : '') + sla.no + ' de ' + sla.n + ' no prazo · ' + falta, "mbDetalhe('sla')") +
     mbTile(en.media === null ? '' : (en.media >= metaE ? 'ok' : 'danger'), mbNum(en.media, 1), 'e-NPS do time · meta ≥ ' + metaE, en.med.map(x => mbNum(x.valor, 1)).join(' · ') + ' (' + en.med.length + ' pesquisas lançadas; nova em andamento)', "mbDetalhe('enps')") +
     mbTile(tn.media === null ? '' : (tn.media <= metaT ? 'ok' : 'danger'), mbNum(tn.media, 2) + '%', 'Turnover do time · meta ≤ ' + metaT + '%', 'média de ' + tn.v.length + ' meses lançados · último ' + (tn.v.length ? mbNum(tn.v[tn.v.length - 1].v, 2) + '%' : '-'), "mbDetalhe('turn')") +
@@ -8646,10 +8652,10 @@ function mbDetalhe(k) {
     nota = 'Redução = 1 − (chamados abertos por milhão de documentos em 2026 ÷ o mesmo índice em 2025). Documentos = CT-e, NFS-e, sistêmico, GNRE e CIOT; chamados = abertos no mês. A coluna acumulada compara Jan até o mês contra Jan até o mesmo mês de 2025.';
   } else if (k === 'duv') {
     const d = mbDuvidas(); titulo = 'Meta de dúvidas — reduzir ' + d.meta + 'pp contra o baseline de ' + d.base + '% (acumulado do ano)';
-    kpis = [['Redução acumulada', d.ytd + 'pp', d.ytd >= d.meta ? 'ok' : 'warn'], ['Meta', d.meta + 'pp', ''], ['Baseline', d.base + '%', '']];
-    cab = ['Mês', 'Chamados resolvidos', 'Dúvidas', '% dúvidas', 'Redução vs baseline', 'Redução acumulada (YTD)', 'Situação YTD'];
-    linhas = d.linhas.map(l => [l.label, l.n, l.d, l.pct + '%', (l.red > 0 ? '✓ ' + l.red + 'pp de redução' : (l.red === 0 ? '– sem variação' : '✗ ' + Math.abs(l.red) + 'pp de aumento')), '<b>' + l.ytd + 'pp</b>', st(l.ytd, l.ytd >= d.meta)]);
-    nota = 'Redução do mês = baseline (' + d.base + '%) − % de dúvidas entre os chamados resolvidos do mês, em pontos percentuais. A meta é a soma dessas reduções no ano.';
+    kpis = [['Redução acumulada', mbNum(d.ytd, 1) + 'pp', d.ytd >= d.meta ? 'ok' : 'warn'], ['Meta', d.meta + 'pp', ''], ['Baseline', d.base + '%', '']];
+    cab = ['Mês', 'Chamados resolvidos', 'Dúvidas', '% dúvidas no mês', 'Dúvidas acumuladas', 'Chamados acumulados', '% dúvidas acumulado (YTD)', 'Redução YTD vs baseline', 'Situação YTD'];
+    linhas = d.linhas.map(l => [l.label, l.n, l.d, l.pct + '%', l.ad, l.at, mbNum(l.pa, 1) + '%', '<b>' + (l.red >= 0 ? '✓ ' : '✗ ') + mbNum(Math.abs(l.red), 1) + 'pp</b>', st(l.ytd, l.ytd >= d.meta)]);
+    nota = 'Sempre acumulado do ano (YTD): % de dúvidas = dúvidas acumuladas ÷ chamados acumulados desde janeiro; redução = baseline (' + d.base + '%) − esse %, em pontos percentuais. A meta é de ' + d.meta + 'pp.';
   } else if (k === 'sla') {
     const s = mbSlaAno(), meta = M.sla.meta; titulo = 'SLA de atendimento — acumulado do ano (YTD), meta ≥ ' + meta + '%';
     kpis = [['SLA no ano', mbNum(s.pct, 1) + '%', s.pct >= meta ? 'ok' : 'danger'], ['Chamados no SLA', s.n, ''], ['No prazo', s.no, 'ok'], ['Fora do prazo', s.n - s.no, 'danger'], ['Meta', '≥ ' + meta + '%', '']];
