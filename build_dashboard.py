@@ -267,7 +267,10 @@ def clean_month_record(t, keep_status_histories):
     # Reparte o chamado entre os responsaveis (responsavel.py): so' quando mais de uma pessoa ficou com ele. 'resp' = trechos
     # [nome, inicio, fim]; 'slaResp' = quem responde pelo prazo, se for diferente de quem resolveu.
     try:
-        _tr, _rp = responsavel.segmentos(t, rec['resolvidoEm'])
+        _tr, _rp, _eq = responsavel.segmentos(t, rec['resolvidoEm'])
+        # Prazo vencido enquanto o chamado estava com CS/Implantacao (equipe que nao e' Suporte): nao conta no SLA do Suporte.
+        if _rp and _eq and not str(_eq).startswith('Suporte'):
+            rec['slaForaEq'] = True
         if len({x['n'] for x in _tr}) > 1:
             rec['resp'] = [[x['n'], x['ini'], x['fim']] for x in _tr]
             if _rp and _rp != rec['ownerName']:
@@ -1093,7 +1096,7 @@ function normResMeses(o) {{ Object.keys(o || {{}}).forEach(k => normRes(o[k])); 
 // SLA: uma regra so'. Fora do SLA: Servicos, Terceiros e Melhoria; chamados que esperaram orgao governamental; e quem nao tem
 // prazo de SLA ou data de resolucao (nao entram nem como 'no prazo' nem como 'fora').
 const CATEGORIAS_FORA_SLA = ['Serviços', 'Terceiros', 'Melhoria'];
-function entraSla(r) {{ return !!(r.slaSolutionDate && r.resolvedIn && CATEGORIAS_FORA_SLA.indexOf(r.category || '') === -1 && !aguardouOrgaoGovernamental(r)); }}
+function entraSla(r) {{ return !!(r.slaSolutionDate && r.resolvedIn && !r.slaForaEq && CATEGORIAS_FORA_SLA.indexOf(r.category || '') === -1 && !aguardouOrgaoGovernamental(r)); }}
 function slaNoPrazo(r) {{ return parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate); }}
 // Historico (resolvidos por tecnico, SLA, indicadores) considera somente o time de Suporte
 const RESOLVED_TODAY_TODOS = ({DATA_REF['resolved']}).filter(isSuporte);

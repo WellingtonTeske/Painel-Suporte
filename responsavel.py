@@ -44,27 +44,27 @@ def _horas_uteis(ini, fim, ac):
 
 def segmentos(t, ref):
     """Retorna (trechos, resp_prazo).
-    trechos = [{n: nome, ini, fim, h}] na ordem; resp_prazo = nome de quem responde pelo prazo (ou None).
+    trechos = [{n: nome, ini, fim, h}] na ordem; resp_prazo = nome de quem responde pelo prazo (ou None) e resp_eq = equipe dessa pessoa naquele momento.
     `ref` = data de resolucao de referencia (ISO). Sem ref/sem criacao -> ([], None)."""
     if not ref or not t.get("createdDate"):
-        return [], None
+        return [], None, None
     criado, fim_total = _dt(t["createdDate"]), _dt(ref)
     if fim_total < criado:
-        return [], None
+        return [], None, None
     dono_final = ((t.get("owner") or {}).get("businessName")) or None
     hist = []
     for h in (t.get("ownerHistories") or []):
         if h and h.get("changedDate"):
-            hist.append((_dt(h["changedDate"]), ((h.get("owner") or {}).get("businessName")) or None))
+            hist.append((_dt(h["changedDate"]), ((h.get("owner") or {}).get("businessName")) or None, h.get("ownerTeam")))
     hist.sort(key=lambda x: x[0])
-    pontos = [(d, n) for (d, n) in hist if d < fim_total]
+    pontos = [(d, n, e) for (d, n, e) in hist if d < fim_total]
     if not pontos:
-        pontos = [(criado, dono_final)]
+        pontos = [(criado, dono_final, t.get("ownerTeam"))]
     elif pontos[0][0] > criado:
-        pontos.insert(0, (criado, None))
+        pontos.insert(0, (criado, None, None))
     ac = _intervalos_aguardando(t)
     trechos = []
-    for i, (d, n) in enumerate(pontos):
+    for i, (d, n, e) in enumerate(pontos):
         f = pontos[i + 1][0] if i + 1 < len(pontos) else fim_total
         if not n:
             continue
@@ -73,19 +73,20 @@ def segmentos(t, ref):
             trechos[-1]["fim"] = _iso(f)
             trechos[-1]["h"] = round(trechos[-1]["h"] + h, 2)
         else:
-            trechos.append({"n": n, "ini": _iso(max(d, criado)), "fim": _iso(f), "h": round(h, 2)})
+            trechos.append({"n": n, "eq": e, "ini": _iso(max(d, criado)), "fim": _iso(f), "h": round(h, 2)})
     # quem responde pelo prazo
     resp = dono_final
+    resp_eq = t.get("ownerTeam")
     if t.get("slaSolutionDate"):
         prazo = _dt(t["slaSolutionDate"])
         momento = min(fim_total, prazo)
         for tr in trechos:
             if _dt(tr["ini"]) <= momento <= _dt(tr["fim"]):
-                resp = tr["n"]
+                resp, resp_eq = tr["n"], tr.get("eq")
                 break
         else:
             if trechos and momento < _dt(trechos[0]["ini"]):
-                resp = trechos[0]["n"]
+                resp, resp_eq = trechos[0]["n"], trechos[0].get("eq")
     if not trechos and dono_final:
-        trechos = [{"n": dono_final, "ini": _iso(criado), "fim": _iso(fim_total), "h": round(_horas_uteis(criado, fim_total, ac), 2)}]
-    return trechos, resp
+        trechos = [{"n": dono_final, "eq": t.get("ownerTeam"), "ini": _iso(criado), "fim": _iso(fim_total), "h": round(_horas_uteis(criado, fim_total, ac), 2)}]
+    return trechos, resp, resp_eq
