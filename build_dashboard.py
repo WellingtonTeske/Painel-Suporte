@@ -375,7 +375,10 @@ def _abertos_por_cliente():
         c = Counter()
         for t in dados_mes:
             if str(t.get("ownerTeam") or "").startswith("Suporte") and t.get("status") != "Cancelado" and t.get("category") != "Melhoria":
-                c[extract_org(t.get("clients"))] += 1
+                _o = extract_org(t.get("clients"))
+                if t.get("origin") == 2 and "shopee" in str(_o).lower():
+                    _o = "Shopee interno suporte"
+                c[_o] += 1
         saida[chave] = dict(c)
     return saida
 chamados_abertos_cli_json = json.dumps(_abertos_por_cliente(), ensure_ascii=False, separators=(',', ':'))
@@ -1050,7 +1053,16 @@ const TMS = (function () {{
   return {{ cfg: c, set: set, norm: norm, eh: eh, abertosOn: set.size > 0 && ex.abertos !== false, histOn: set.size > 0 && ex.historico !== false,
            foraAbertos: org => set.size > 0 && ex.abertos !== false && eh(org), foraHist: org => set.size > 0 && ex.historico !== false && eh(org) }};
 }})();
-const TICKETS_TODOS = {DATA_REF['tickets']};
+// Chamados que NAO entram em nenhum numero do painel (decisao de 21/12/2026): clientes General Mills, Yamaha e Femsa, e os chamados
+// da Shopee abertos pelo proprio Suporte (origem 2 = "via web pelo agente"). Os demais da Shopee (abertos pelo cliente) continuam.
+const CLIENTES_FORA_NUMEROS = ['generalmills', 'yamaha', 'femsa'];
+function foraNumeros(r) {{
+  const n = TMS.norm(r && r.clientOrg);
+  if (CLIENTES_FORA_NUMEROS.some(k => n.indexOf(k) !== -1)) return true;
+  return n.indexOf('shopee') !== -1 && Number(r.origin) === 2;
+}}
+function clienteForaNumeros(nome) {{ const n = TMS.norm(nome); return n === 'shopeeinternosuporte' || CLIENTES_FORA_NUMEROS.some(k => n.indexOf(k) !== -1); }}
+const TICKETS_TODOS = {DATA_REF['tickets']}.filter(t => !foraNumeros(t));
 const TICKETS = TICKETS_TODOS.filter(t => !TMS.foraAbertos(t.clientOrg));
 // Emissoes mensais (planilha de faturamento -> emissoes_mensal.json, via build_emissoes.py) e chamados
 // ABERTOS por mes (Suporte, sem Cancelados — chamados_abertos_mensal.json, mantido pelo fetch_data.py).
@@ -1068,13 +1080,12 @@ function carregaEmissoesVivas() {{
 }}
 const CHAMADOS_ABERTOS = (function () {{
   const base = {DATA_REF['chamados_abertos']};
-  if (!TMS.histOn) return base;
   const cli = {DATA_REF['chamados_abertos_cli']};
   const o = Object.assign({{}}, base);
   Object.keys(cli).forEach(k => {{
     if (o[k] === undefined) return;
     let sub = 0;
-    Object.keys(cli[k]).forEach(n => {{ if (TMS.eh(n)) sub += cli[k][n]; }});
+    Object.keys(cli[k]).forEach(n => {{ if ((TMS.histOn && TMS.eh(n)) || clienteForaNumeros(n)) sub += cli[k][n]; }});
     o[k] = Math.max(0, o[k] - sub);
   }});
   return o;
@@ -1100,8 +1111,8 @@ function entraSla(r) {{ return !!(r.slaSolutionDate && r.resolvedIn && !r.slaFor
 function slaNoPrazo(r) {{ return parseDt(r.resolvedIn) <= parseDt(r.slaSolutionDate); }}
 // Historico (resolvidos por tecnico, SLA, indicadores) considera somente o time de Suporte
 const RESOLVED_TODAY_TODOS = ({DATA_REF['resolved']}).filter(isSuporte);
-const RESOLVED_TODAY = RESOLVED_TODAY_TODOS.filter(r => !TMS.foraAbertos(r.clientOrg));
-const RESOLVED_MONTH_ALL = normRes({DATA_REF['resolved_month']}).filter(r => isSuporte(r) && !TMS.foraHist(r.clientOrg));
+const RESOLVED_TODAY = RESOLVED_TODAY_TODOS.filter(r => !TMS.foraAbertos(r.clientOrg) && !foraNumeros(r));
+const RESOLVED_MONTH_ALL = normRes({DATA_REF['resolved_month']}).filter(r => isSuporte(r) && !TMS.foraHist(r.clientOrg) && !foraNumeros(r));
 // RESOLVED_MONTH e chatsMes ficam mutaveis (let) porque a aba Historico pode filtrar por cliente
 // e reatribui-los em renderHistoricoMes() — assim os modais de drill-down (openModalHist*) sempre
 // refletem o filtro de cliente atualmente selecionado.
@@ -1123,7 +1134,7 @@ const GOV_ACTIONS_BY_ID = {DATA_REF['gov_actions_by_id']};
 // Mensal) partem de RESOLVED_MONTHS — um unico lugar garante consistencia.
 const RESOLVED_MONTHS = {{}};
 Object.keys(RESOLVED_MONTHS_RAW).forEach(k => {{
-  RESOLVED_MONTHS[k] = RESOLVED_MONTHS_RAW[k].filter(r => isSuporte(r) && !TMS.foraHist(r.clientOrg));
+  RESOLVED_MONTHS[k] = RESOLVED_MONTHS_RAW[k].filter(r => isSuporte(r) && !TMS.foraHist(r.clientOrg) && !foraNumeros(r));
 }});
 // Chaves dos 3 meses mais recentes (menor offset = mais recente) — usado so' pelas baselines de
 // meta "media dos ultimos 3 meses" (One-on-One/Gamificacao antigo), que devem continuar sendo
@@ -1150,7 +1161,9 @@ TICKETS.forEach(t => {{
   t._hoursOpen = t._created ? (NOW - t._created) / 3600000 : null;
   t._hoursSinceUpdate = t._lastUpdate ? (NOW - t._lastUpdate) / 3600000 : null;
   t._slaHoursLeft = t._sla ? (t._sla - NOW) / 3600000 : null;
-  t._slaVencido = t._slaHoursLeft !== null && t._slaHoursLeft < 0;
+  // Melhoria, Servicos e Terceiros nao tem SLA de atendimento: nao entram em vencidos / vencem hoje. (_sla segue valendo p/ a Previsao de solucao da Gestao.)
+  t._semSlaCat = CATEGORIAS_FORA_SLA.indexOf(t.category || '') !== -1;
+  t._slaVencido = t._slaHoursLeft !== null && t._slaHoursLeft < 0 && !t._semSlaCat;
   t._updatedToday = t._lastUpdate ? brasiliaDateStr(t._lastUpdate) === TODAY_STR : false;
   // Priorizado = tag 'Priorizado' OU o campo customizado "Motivo de Priorizacao" preenchido —
   // alguns chamados so tem a tag, outros so o campo (ex.: motivo 'Carga parada (saida de
@@ -1212,8 +1225,8 @@ const FILTERS = {{
   // KPIs do topo trocaram de "status atual" pra "urgencia de SLA": vence em 1h (ainda nao vencido,
   // mas faltam <=60min) e vence hoje (data-limite do SLA cai no dia de hoje, vencido ou nao).
   // Somente chamados com a equipe de Suporte (Suporte e fila do N2): Implantacao, CS e demais equipes nao entram.
-  venceEm1Hora: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && t._slaHoursLeft !== null && t._slaHoursLeft > 0 && t._slaHoursLeft <= 1,
-  venceHoje: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && t._sla !== null && brasiliaDateStr(t._sla) === TODAY_STR,
+  venceEm1Hora: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && !t._semSlaCat && t._slaHoursLeft !== null && t._slaHoursLeft > 0 && t._slaHoursLeft <= 1,
+  venceHoje: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && !t._semSlaCat && t._sla !== null && brasiliaDateStr(t._sla) === TODAY_STR,
   slaVencidos: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && t._slaVencido,
   // Aging (22/10/2026): alem do Suporte, inclui a fila do N2 (equipe 'Suporte N2') e os chamados 'Aguardando Terceiros'.
   bouncing: t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && AGING_STATUS.indexOf(t.status) !== -1 && t._hoursSinceUpdate !== null && t._hoursSinceUpdate >= 48,
@@ -2630,8 +2643,8 @@ function renderPainelTms() {{
   const novos = ab.filter(t => t.status === 'Novo').length;
   const emAt = ab.filter(t => /^Em atendimento/.test(t.status || '')).length;
   const aguard = ab.filter(t => t.status === 'Aguardando Cliente').length;
-  const atras = ab.filter(t => t.slaSolutionDate && parseDt(t.slaSolutionDate) < NOW).length;
-  const venceHoje = ab.filter(t => t.slaSolutionDate && parseDt(t.slaSolutionDate) >= NOW && brasiliaDateStr(parseDt(t.slaSolutionDate)) === TODAY_STR).length;
+  const atras = ab.filter(t => !t._semSlaCat && t.slaSolutionDate && parseDt(t.slaSolutionDate) < NOW).length;
+  const venceHoje = ab.filter(t => !t._semSlaCat && t.slaSolutionDate && parseDt(t.slaSolutionDate) >= NOW && brasiliaDateStr(parseDt(t.slaSolutionDate)) === TODAY_STR).length;
   const st = statsForMonth(mesRes), sla = slaDoRecorte(mesRes), tt = mttrDoRecorte(mesRes);
   const por = {{}};
   ab.forEach(t => {{ const n = t.clientOrg || 'Sem cliente'; por[n] = por[n] || {{ ab: 0, res: 0 }}; por[n].ab++; }});
@@ -2644,7 +2657,7 @@ function renderPainelTms() {{
     <div class="panel-sub">Indicadores só dos clientes TMS Admin. ${{onde ? 'Eles não entram nos demais números de: ' + esc(onde) + '.' : 'Hoje eles continuam entrando nos demais números do painel.'}}</div>
     <div class="kpi-row" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top:8px;">
       ${{kpiTileStatic('', ab.length, 'Abertos agora', `${{novos}} novos · ${{emAt}} em atendimento · ${{aguard}} aguardando cliente`, {{ t: 'TMS Admin — abertos agora', i: ab }})}}
-      ${{kpiTileStatic(atras ? 'danger' : 'ok', atras, 'Fora do prazo (SLA)', `${{venceHoje}} vencem hoje`, {{ t: 'TMS Admin — fora do prazo (SLA)', i: ab.filter(t => t.slaSolutionDate && parseDt(t.slaSolutionDate) < NOW) }})}}
+      ${{kpiTileStatic(atras ? 'danger' : 'ok', atras, 'Fora do prazo (SLA)', `${{venceHoje}} vencem hoje`, {{ t: 'TMS Admin — fora do prazo (SLA)', i: ab.filter(t => !t._semSlaCat && t.slaSolutionDate && parseDt(t.slaSolutionDate) < NOW) }})}}
       ${{kpiTileStatic('', hojeRes.length, 'Resolvidos hoje', '', {{ t: 'TMS Admin — resolvidos hoje', i: hojeRes }})}}
       ${{kpiTileStatic('', mesRes.length, 'Resolvidos no mês', `${{st.pctPrimeira}}% na 1ª resposta`, {{ t: 'TMS Admin — resolvidos no mês', i: mesRes }})}}
       ${{kpiTileStatic(sla.pct !== null && sla.pct < 70 ? 'danger' : 'ok', sla.pct !== null ? sla.pct + '%' : '–', 'SLA no prazo (mês)', sla.comSla ? `${{sla.noPrazo}} de ${{sla.comSla}} com SLA` : 'sem chamados com SLA', {{ t: 'TMS Admin — SLA do mês', i: mesRes.filter(entraSla) }})}}

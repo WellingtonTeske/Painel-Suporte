@@ -191,7 +191,7 @@ function slAlt() { if (SLD && SLD.o.alt) SLD.o.alt.fn(); }
   const _om = openModal, AB = { venceEm1Hora: 'Vencem em 1 hora', venceHoje: 'Vencem hoje', slaVencidos: 'SLA vencido agora' };
   openModal = function (name) {
     if (!AB[name]) return _om.apply(this, arguments);
-    const itens = TICKETS.filter(t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && t.slaSolutionDate && ['Resolvido', 'Fechado', 'Cancelado'].indexOf(t.status) === -1);
+    const itens = TICKETS.filter(t => AGING_EQUIPES.indexOf(t.ownerTeam) !== -1 && !t._semSlaCat && t.slaSolutionDate && ['Resolvido', 'Fechado', 'Cancelado'].indexOf(t.status) === -1);
     slaDrill({ titulo: 'SLA dos chamados abertos — ' + AB[name], itens: itens, modo: 'ab', situ: name === 'slaVencidos' ? 'vencido' : (name === 'venceHoje' ? 'hoje' : null),
       nota: 'Abertos das equipes de atendimento que têm prazo de SLA. O “atraso” é a diferença entre agora e o prazo.' });
     if (name === 'venceEm1Hora') { const um = SLD.linhas.filter(l => l.atraso !== null && l.atraso < 0 && l.atraso >= -1).length; document.getElementById('painelExecCount').textContent += ' · ' + um + ' vencem na próxima hora'; }
