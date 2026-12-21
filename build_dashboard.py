@@ -8,6 +8,18 @@ import resolucao
 import responsavel
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Recategorizacao so' no painel (recategorizacao.json: protocolo -> categoria): tira do SLA chamados de Servicos/Melhoria/Terceiros
+# que estao com outra categoria no Movidesk. A categoria original fica em 'categoriaMovidesk'.
+try:
+    with open(os.path.join(BASE_DIR, 'recategorizacao.json'), encoding='utf-8') as _f:
+        RECATEGORIAS = (json.load(_f) or {}).get('categorias') or {}
+except Exception:
+    RECATEGORIAS = {}
+
+
+def categoria_painel(t):
+    return RECATEGORIAS.get(str(t.get('protocol'))) or t.get('category')
 DATA_PATH = os.path.join(BASE_DIR, "tickets_full.json")
 RESOLVED_PATH = os.path.join(BASE_DIR, "resolved_today.json")
 LOGO_B64_PATH = os.path.join(BASE_DIR, "ref_assets", "logo_b64.txt")
@@ -192,7 +204,7 @@ for t in raw_tickets:
         'description': redact_secrets(primeira_acao.get('description') or ''),
         'temPrint': bool(t.get('temPrint')),
         'printTexto': redact_secrets(t.get('printTexto') or '')[:600],
-        'category': t.get('category'),
+        'category': categoria_painel(t),
         'urgency': t.get('urgency'),
         'status': t.get('status'),
         'ownerTeam': t.get('ownerTeam'),
@@ -222,7 +234,7 @@ for t in raw_resolved:
         'id': t.get('id'),
         'protocol': t.get('protocol'),
         'subject': t.get('subject') or '',
-        'category': t.get('category'),
+        'category': categoria_painel(t),
         'resolvedIn': t.get('resolvedIn'),
         'resolvedInFirstCall': bool(t.get('resolvedInFirstCall')),
         'actionCount': t.get('actionCount'),
@@ -246,7 +258,8 @@ def clean_month_record(t, keep_status_histories):
         'id': t.get('id'),
         'protocol': t.get('protocol'),
         'subject': t.get('subject') or '',
-        'category': t.get('category') or 'Sem categoria',
+        'category': categoria_painel(t) or 'Sem categoria',
+        'categoriaMovidesk': t.get('category') if str(t.get('protocol')) in RECATEGORIAS else None,
         'urgency': t.get('urgency') or 'Sem urgencia',
         'resolvedIn': t.get('resolvedIn'),
         'resolvidoEm': first_resolved_date(t),
@@ -275,6 +288,13 @@ def clean_month_record(t, keep_status_histories):
             rec['resp'] = [[x['n'], x['ini'], x['fim']] for x in _tr]
             if _rp and _rp != rec['ownerName']:
                 rec['slaResp'] = _rp
+    except Exception:
+        pass
+    # Fechado direto (nunca passou por Resolvido): nao entra no calculo de SLA (decisao do usuario, 21/12/2026).
+    try:
+        _hs = [h.get('status') for h in (t.get('statusHistories') or [])]
+        if _hs and 'Resolvido' not in _hs and 'Fechado' in _hs:
+            rec['fechadoDireto'] = True
     except Exception:
         pass
     # Chamados que passaram por 'Em atendimento - N2' mantem statusHistories/ownerHistories tambem nos meses

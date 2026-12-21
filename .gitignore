@@ -37,3 +37,6 @@ dashboard_suporte.html
 
 # configuracao da Vercel (nao faz deploy da branch "dados")
 !vercel.json
+
+# Recategorizacao so no painel (protocolo -> categoria), pedida pelo usuario
+!recategorizacao.json

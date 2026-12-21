@@ -1,0 +1,30 @@
+{
+ "_nota": "Recategorizacao so' no painel (protocolo -> categoria), pedida em 21/12/2026: chamados que, pelo assunto, sao Servicos/Melhoria/Terceiros e saem do SLA. Nao altera o Movidesk.",
+ "categorias": {
+  "202611000145": "Serviços",
+  "202611000782": "Serviços",
+  "202609001949": "Serviços",
+  "202611001080": "Melhoria",
+  "202610001031": "Melhoria",
+  "202609001526": "Melhoria",
+  "202608001588": "Melhoria",
+  "202607000137": "Terceiros",
+  "202608001063": "Terceiros",
+  "202608001404": "Terceiros",
+  "202608001547": "Terceiros",
+  "202611000183": "Terceiros",
+  "202611000220": "Terceiros",
+  "202611000563": "Terceiros",
+  "202610001501": "Terceiros",
+  "202611000158": "Terceiros",
+  "202611000051": "Terceiros",
+  "202604001465": "Terceiros",
+  "202611000273": "Terceiros",
+  "202611000491": "Terceiros",
+  "202611000494": "Terceiros",
+  "202611000648": "Terceiros",
+  "202611000656": "Terceiros",
+  "202611000661": "Terceiros",
+  "202611000833": "Terceiros"
+ }
+}
