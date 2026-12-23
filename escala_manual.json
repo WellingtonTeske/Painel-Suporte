@@ -1,5 +1,5 @@
 {
-  "salvo_em": "2026-12-23T10:01:23.437Z",
+  "salvo_em": "2026-12-23T10:01:29.514Z",
   "manual": {
     "2026-12-09": {
       "6": {
@@ -289,7 +289,8 @@
         "0": "Maria Paula||",
         "1": "Gustavo Linke||Maria Paula",
         "2": "Maria Paula||",
-        "4": "Maria Paula|Gustavo Linke|"
+        "4": "Maria Paula|Gustavo Linke|",
+        "6": "||"
       }
     }
   }
