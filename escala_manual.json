@@ -1,5 +1,5 @@
 {
-  "salvo_em": "2026-12-29T16:03:39.161Z",
+  "salvo_em": "2026-12-29T16:33:38.011Z",
   "manual": {
     "2026-12-15": {
       "6": {
@@ -290,7 +290,20 @@
     },
     "2026-12-29": {
       "13": {
-        "0": "Guilherme Meyer||"
+        "0": "Guilherme Meyer||",
+        "2": "Vitor Andrade||"
+      },
+      "14": {
+        "2": "Vitor Andrade||"
+      },
+      "15": {
+        "2": "Vitor Andrade||"
+      },
+      "16": {
+        "2": "Vitor Andrade||"
+      },
+      "17": {
+        "2": "Vitor Andrade||"
       }
     }
   }
