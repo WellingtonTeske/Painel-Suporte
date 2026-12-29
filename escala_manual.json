@@ -1,26 +1,6 @@
 {
-  "salvo_em": "2026-12-28T18:07:04.624Z",
+  "salvo_em": "2026-12-29T16:03:39.161Z",
   "manual": {
-    "2026-12-14": {
-      "20": {
-        "0": "Monique Zeferino||",
-        "1": "Monique Zeferino||",
-        "2": "Monique Zeferino||",
-        "4": "Monique Zeferino||"
-      },
-      "21": {
-        "0": "Monique Zeferino||",
-        "1": "Monique Zeferino||",
-        "2": "Monique Zeferino||",
-        "4": "Monique Zeferino||"
-      },
-      "22": {
-        "0": "Monique Zeferino||",
-        "1": "Monique Zeferino||",
-        "2": "Monique Zeferino||",
-        "4": "Monique Zeferino||"
-      }
-    },
     "2026-12-15": {
       "6": {
         "0": "João Matoso||"
@@ -306,6 +286,11 @@
       },
       "15": {
         "4": "Alexander Junior|Gustavo Linke|"
+      }
+    },
+    "2026-12-29": {
+      "13": {
+        "0": "Guilherme Meyer||"
       }
     }
   }
