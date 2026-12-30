@@ -103,15 +103,20 @@ if len(sys.argv) > 2:
     d_dash, grade = le_dashboard(sys.argv[2])
     if d_dash != hoje:
         aviso = 'Dashboard com data %s (hoje e %s): ignorado' % (d_dash, hoje)
+    elif len(grade) == 8 and not any(any(v) for v in grade.values()):
+        aviso = 'Dashboard com a grade vazia: ignorado'
     elif len(grade) == 8:
         # o Dashboard cobre o dia operacional: 06h..23h de hoje e 00h..05h de amanha (datas do calendario)
         amanha = (datetime.date.fromisoformat(hoje) + datetime.timedelta(days=1)).isoformat()
         for pos in range(24):
             hora = (pos + 6) % 24
             d = hoje if hora >= 6 else amanha
+            principais = [grade[a][pos] for a in range(8)]
+            if not any(principais):      # hora sem nenhum nome no Dashboard: nao e' informacao, mantem o que ja esta salvo
+                continue
             lst = dias.setdefault(d, [None] * 24)
             if lst[hora] is None:
-                lst[hora] = [grade[a][pos] for a in range(8)]
+                lst[hora] = principais
                 if d not in so_principal:
                     so_principal.append(d)
     else:
